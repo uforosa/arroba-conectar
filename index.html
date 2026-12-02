@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Conectar contas bancárias — Grupo Arroba</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f6f5f2;color:#1a1a1a;line-height:1.5;padding:0 0 60px}
+.wrap{max-width:860px;margin:0 auto;padding:0 20px}
+header{background:#12261d;color:#fff;padding:34px 0 30px;margin-bottom:26px}
+header .wrap{padding:0 20px}
+.eyebrow{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#8fc7a5;font-weight:600;margin-bottom:8px}
+h1{font-size:26px;font-weight:700;letter-spacing:-.02em;line-height:1.2}
+header p{color:#c3d6cb;font-size:14px;margin-top:8px;max-width:620px}
+.card{background:#fff;border:1px solid #e3e0d8;border-radius:10px;padding:22px;margin-bottom:18px}
+h2{font-size:15px;font-weight:700;margin-bottom:12px;letter-spacing:-.01em}
+p.lead{font-size:14px;color:#4a4a4a;margin-bottom:16px}
+.btn{display:inline-block;background:#12261d;color:#fff;border:0;border-radius:7px;padding:13px 26px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit}
+.btn:hover{background:#1d3a2c}
+.btn:disabled{opacity:.5;cursor:default}
+.status{font-size:13px;margin-top:14px;padding:11px 14px;border-radius:7px;display:none}
+.status.show{display:block}
+.status.ok{background:#e8f5ec;color:#186b3a;border:1px solid #b8e0c6}
+.status.err{background:#fdeaea;color:#9b2020;border:1px solid #f3c2c2}
+.status.info{background:#eef3fa;color:#1c4a8a;border:1px solid #c4d8f0}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:14px}
+th{text-align:left;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#6b6b6b;border-bottom:1px solid #e3e0d8;padding:8px 10px}
+td{padding:10px;border-bottom:1px solid #f0eee8}
+td.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+tr:last-child td{border-bottom:0}
+.total{background:#f6f5f2;font-weight:700}
+.steps{font-size:13.5px;color:#3a3a3a;padding-left:0;list-style:none;counter-reset:s}
+.steps li{position:relative;padding-left:30px;margin-bottom:11px;counter-increment:s}
+.steps li:before{content:counter(s);position:absolute;left:0;top:1px;width:20px;height:20px;border-radius:50%;background:#12261d;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.warn{background:#fff8e6;border:1px solid #f0dca8;border-radius:8px;padding:14px 16px;font-size:13px;color:#6b5518}
+.warn b{color:#4a3a0e}
+code{background:#f0eee8;padding:2px 6px;border-radius:4px;font-size:12px;font-family:ui-monospace,Menlo,monospace}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:#555;word-break:break-all}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="eyebrow">Grupo Arroba · Tesouraria</div>
+  <h1>Conectar contas bancárias</h1>
+  <p>Autorize seus bancos uma vez. Depois disso o saldo de cada conta entra sozinho no painel de Posição Bancária, todo dia.</p>
+</div></header>
+
+<div class="wrap">
+
+  <div class="card">
+    <h2>Como funciona</h2>
+    <ol class="steps">
+      <li>Clique em <b>Conectar banco</b> e escolha a instituição.</li>
+      <li>Entre com o acesso do internet banking dentro do próprio widget, que é seguro e oficial do Open Finance.</li>
+      <li>Ao terminar, o saldo das contas aparece aqui na hora.</li>
+      <li>Repita para cada banco. Uma vez por banco, não precisa repetir todo mês.</li>
+    </ol>
+    <button class="btn" id="btnConectar">Conectar banco</button>
+    <div class="status" id="status"></div>
+  </div>
+
+  <div class="card" id="cardContas" style="display:none">
+    <h2>Contas conectadas nesta sessão</h2>
+    <div id="resumoContas" class="lead"></div>
+    <table id="tabelaContas">
+      <thead><tr><th>Conta</th><th>Tipo</th><th style="text-align:right">Saldo</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Antes de conectar, um aviso importante</h2>
+    <div class="warn">
+      <b>Este ambiente está em modo de teste da Pluggy.</b> No modo teste, o widget só mostra o conector de demonstração <b>MeuPluggy</b>, com dados fictícios. Os bancos reais (Sicoob, Itaú, ModoBank, Cielo) só aparecem depois que a aplicação for aprovada em produção no painel da Pluggy. O fluxo abaixo já está pronto e é o mesmo que será usado em produção, sem precisar refazer nada.
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Se o widget não abrir</h2>
+    <p class="lead">Copie o identificador da conexão abaixo e me envie pelo chat. Com ele eu puxo as contas e o saldo direto pela API.</p>
+    <div class="mono" id="ultimoItem">Nenhuma conexão feita ainda nesta sessão.</div>
+  </div>
+
+</div>
+
+<script>
+const TOKEN_URL = 'https://superagent-0385a8b1.base44.app/functions/pluggyConnectToken';
+const CONTAS_URL = 'https://superagent-0385a8b1.base44.app/functions/pluggyContas';
+
+// Carrega o SDK do Pluggy sob demanda (o CDN pode demorar; nao travamos a pagina).
+let sdkPromise = null;
+function carregarSDK(){
+  if (typeof window.PluggyConnect !== 'undefined') return Promise.resolve(window.PluggyConnect);
+  if (sdkPromise) return sdkPromise;
+  sdkPromise = new Promise((resolve, reject) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://cdn.pluggy.ai/pluggy-connect/v2.10.0/pluggy-connect.js';
+    sc.async = true;
+    sc.onload = () => {
+      if (typeof window.PluggyConnect !== 'undefined') resolve(window.PluggyConnect);
+      else reject(new Error('SDK carregou mas PluggyConnect nao existe'));
+    };
+    sc.onerror = () => reject(new Error('CDN do Pluggy nao respondeu'));
+    document.head.appendChild(sc);
+    setTimeout(() => { if (typeof window.PluggyConnect === 'undefined') reject(new Error('tempo esgotado ao carregar o SDK')); }, 20000);
+  });
+  return sdkPromise;
+}
+
+const fmt = n => (Number(n)||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+
+function setStatus(msg, kind){
+  const el = document.getElementById('status');
+  el.textContent = msg;
+  el.className = 'status show ' + (kind || 'info');
+}
+
+window.addEventListener('load', function(){
+  var el=document.getElementById('status');
+  var ok = (typeof PluggyConnect !== 'undefined');
+  if(el){ el.className='status show '+(ok?'ok':'err');
+    el.textContent = ok ? 'Widget pronto. Clique em Conectar banco.' : 'SDK do Pluggy nao encontrado (PluggyConnect indefinido).'; }
+});
+window.addEventListener('load', function(){
+  const el=document.getElementById('status');
+  if(el){ el.className='status show info'; el.textContent='Pronto. Clique em Conectar banco.'; }
+});
+document.getElementById('btnConectar').addEventListener('click', async () => {
+  const btn = document.getElementById('btnConectar');
+  btn.disabled = true;
+  setStatus('Preparando a conexão segura…','info');
+  try {
+    const r = await fetch(TOKEN_URL);
+    const d = await r.json();
+    if (!d.accessToken) {
+      setStatus('Não consegui gerar o token: ' + (d.error || 'erro desconhecido'), 'err');
+      btn.disabled = false;
+      return;
+    }
+    setStatus('Carregando o widget do Open Finance…','info');
+    const PluggyConnect = await carregarSDK();
+    setStatus('Abrindo o widget do Open Finance…','info');
+    const pluggyConnect = new PluggyConnect({
+      connectToken: d.accessToken,
+      includeSandbox: true,
+      onSuccess: async (itemData) => {
+        const itemId = itemData && itemData.item ? itemData.item.id : (itemData && itemData.id);
+        document.getElementById('ultimoItem').textContent = itemId || 'não retornado';
+        setStatus('Banco conectado. Buscando as contas e o saldo…','ok');
+        await carregarContas(itemId);
+        btn.disabled = false;
+      },
+      onError: (err) => {
+        setStatus('Erro na conexão: ' + (err && err.message ? err.message : 'desconhecido'), 'err');
+        btn.disabled = false;
+      },
+      onClose: () => { btn.disabled = false; }
+    });
+    pluggyConnect.init();
+  } catch (e) {
+    setStatus('Falha ao abrir o widget: ' + String(e).slice(0,120), 'err');
+    btn.disabled = false;
+  }
+});
+
+async function carregarContas(itemId){
+  if (!itemId){ setStatus('A conexão não retornou identificador.','err'); return; }
+  try {
+    const r = await fetch(CONTAS_URL + '?itemId=' + encodeURIComponent(itemId));
+    const d = await r.json();
+    if (d.error){ setStatus('Conexão feita, mas as contas não vieram: ' + d.error, 'err'); return; }
+    document.getElementById('cardContas').style.display = 'block';
+    const tb = document.querySelector('#tabelaContas tbody');
+    tb.innerHTML = '';
+    if (!d.contas.length){
+      document.getElementById('resumoContas').textContent = 'A conexão foi criada mas ainda não retornou contas. Normalize com um novo clique em Conectar banco.';
+      return;
+    }
+    d.contas.forEach(c => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = '<td>' + (c.nome||'—') + '</td><td>' + (c.tipo||'—') + '</td><td class="num">R$ ' + fmt(c.saldo) + '</td>';
+      tb.appendChild(tr);
+    });
+    const tr = document.createElement('tr');
+    tr.className = 'total';
+    tr.innerHTML = '<td>Total</td><td>' + d.quantidade + ' conta(s)</td><td class="num">R$ ' + fmt(d.total) + '</td>';
+    tb.appendChild(tr);
+    document.getElementById('resumoContas').textContent = 'Saldo somado das contas autorizadas nesta conexão.';
+    setStatus('Contas carregadas com sucesso.','ok');
+  } catch (e) {
+    setStatus('Erro ao buscar contas: ' + String(e).slice(0,120), 'err');
+  }
+}
+</script>
+</body>
+</html>
