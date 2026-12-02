@@ -108,6 +108,24 @@ function carregarSDK(){
   return sdkPromise;
 }
 
+
+// Reenvia ao servidor qualquer conexão já feita neste navegador (garante o registro).
+(function(){
+  try{
+    const salvo = JSON.parse(localStorage.getItem('arroba_items')||'[]');
+    if(salvo.length){
+      document.getElementById('ultimoItem').textContent = salvo.join('  |  ');
+      salvo.forEach(id => fetch(CONTAS_URL + '?itemId=' + encodeURIComponent(id)).catch(()=>{}));
+    }
+  }catch(e){}
+})();
+function guardarItem(id){
+  try{
+    const salvo = JSON.parse(localStorage.getItem('arroba_items')||'[]');
+    if(id && !salvo.includes(id)){ salvo.push(id); localStorage.setItem('arroba_items', JSON.stringify(salvo)); }
+  }catch(e){}
+}
+
 const fmt = n => (Number(n)||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 
 function setStatus(msg, kind){
@@ -146,7 +164,7 @@ document.getElementById('btnConectar').addEventListener('click', async () => {
       includeSandbox: true,
       onSuccess: async (itemData) => {
         const itemId = itemData && itemData.item ? itemData.item.id : (itemData && itemData.id);
-        document.getElementById('ultimoItem').textContent = itemId || 'não retornado';
+        document.getElementById('ultimoItem').textContent = itemId || 'não retornado'; guardarItem(itemId);
         setStatus('Banco conectado. Buscando as contas e o saldo…','ok');
         await carregarContas(itemId);
         btn.disabled = false;
